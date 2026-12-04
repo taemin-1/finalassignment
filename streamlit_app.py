@@ -179,7 +179,9 @@ game_html = r"""
     const SHOOTER_X = WIDTH / 2;
     const SHOOTER_Y = 638;
     const DANGER_Y = 580;
-    const SHOT_SPEED = 27;
+    const SHOT_INITIAL_SPEED = 140;
+    const SHOT_ACCELERATION = 1700;
+    const SHOT_MAX_SPEED = 850;
     const BASE_X = (WIDTH - ((COLS - 1) * DX + DIAMETER)) / 2 + RADIUS;
     const SHOOTER_VALUES = [4, 6, 8, 9];
     const POP_STEP_MS = 240;
@@ -348,8 +350,10 @@ game_html = r"""
       flight = {
         x: SHOOTER_X,
         y: SHOOTER_Y - RADIUS - 2,
-        vx: vector.x * SHOT_SPEED,
-        vy: vector.y * SHOT_SPEED,
+        directionX: vector.x,
+        directionY: vector.y,
+        speed: SHOT_INITIAL_SPEED,
+        lastUpdate: performance.now(),
         value: shooterValue
       };
     }
@@ -489,16 +493,22 @@ game_html = r"""
       finishResolvedShot();
     }
 
-    function advanceShot() {
+    function advanceShot(time) {
       if (!flight) return;
-      const distance = Math.hypot(flight.vx, flight.vy);
-      const steps = Math.ceil(distance / 7);
+      const elapsed = Math.min((time - flight.lastUpdate) / 1000, 0.05);
+      flight.lastUpdate = time;
+      flight.speed = Math.min(
+        flight.speed + SHOT_ACCELERATION * elapsed,
+        SHOT_MAX_SPEED
+      );
+      const distance = flight.speed * elapsed;
+      const steps = Math.max(1, Math.ceil(distance / 7));
       for (let step = 0; step < steps; step++) {
-        flight.x += flight.vx / steps;
-        flight.y += flight.vy / steps;
+        flight.x += flight.directionX * distance / steps;
+        flight.y += flight.directionY * distance / steps;
         if (flight.x <= RADIUS || flight.x >= WIDTH - RADIUS) {
           flight.x = Math.max(RADIUS, Math.min(WIDTH - RADIUS, flight.x));
-          flight.vx *= -1;
+          flight.directionX *= -1;
         }
         if (flight.y <= TOP - RADIUS || collidesWithBubble(flight.x, flight.y)) {
           settleShot(flight.x, flight.y, flight.value);
@@ -640,7 +650,7 @@ game_html = r"""
       if (flight) drawBubble(flight.x, flight.y, flight.value, 3);
       else drawBubble(SHOOTER_X, SHOOTER_Y - 1, shooterValue, 3);
 
-      if (state === "playing") advanceShot();
+      if (state === "playing") advanceShot(performance.now());
       else if (state === "animating") updatePopAnimation(performance.now());
     }
 
