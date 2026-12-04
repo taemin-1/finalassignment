@@ -1,19 +1,17 @@
-# :earth_americas: GDP dashboard template
+# 🫧 공약수 버블 슈터
 
-A simple Streamlit app showing the GDP of different countries in the world.
+숫자 버블을 조준해 발사하고, 슈터 숫자의 약수인 연결 버블을 터뜨리는 Streamlit 게임입니다.
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://gdp-dashboard-template.streamlit.app/)
+## 실행 방법
 
-### How to run it on your own machine
+프로젝트 환경에 필요한 패키지를 설치합니다.
 
-1. Install the requirements
+```bash
+python -m pip install -r requirements.txt
+```
 
-   ```
-   $ pip install -r requirements.txt
-   ```
+앱을 실행합니다.
 
-2. Run the app
-
-   ```
-   $ streamlit run streamlit_app.py
-   ```
+```bash
+python -m streamlit run streamlit_app.py
+```
