@@ -25,8 +25,9 @@ st.markdown(
 
 st.title("🫧 공약수 버블 슈터")
 st.caption(
-    "숫자가 적힌 버블을 조준해 발사하세요. 슈터 숫자의 약수인 버블이 "
-    "연결되어 있으면 함께 터집니다."
+    "슈터 숫자로 나누어떨어지는 연결 버블이 함께 터져요. "
+    "예: 5를 쏘면 15, 25처럼 5의 배수가 대상이에요. "
+    "2를 쏘면 최대 2개까지만 터져요."
 )
 
 game_html = r"""
@@ -47,6 +48,7 @@ game_html = r"""
       max-width: 980px;
       margin: 0 auto;
       padding: 14px;
+      zoom: 0.62;
       border: 1px solid #c5dff5;
       border-radius: 18px;
       background: linear-gradient(150deg, #ffffff, #eaf6ff 75%);
@@ -126,6 +128,241 @@ game_html = r"""
     }
     .message strong { display: block; font-size: 24px; }
     .message span { display: block; margin-top: 5px; color: #587491; }
+    .feedback {
+      position: absolute;
+      top: 66%;
+      left: 50%;
+      display: none;
+      z-index: 15;
+      max-width: 88%;
+      padding: 16px 24px;
+      border: 1px solid #a9cee9;
+      border-radius: 12px;
+      background: #ffffffed;
+      color: #25415f;
+      font-weight: 700;
+      font-size: 40px;
+      line-height: 1.2;
+      text-align: center;
+      white-space: normal;
+      opacity: 0;
+      transform: translate(-50%, -8px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+    }
+    .feedback.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    .quiz-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 15% 5% 4%;
+      background: #19304b88;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+    .quiz-overlay.is-visible {
+      opacity: 1;
+      visibility: visible;
+    }
+    .quiz-scroll {
+      width: 92%;
+      max-width: 760px;
+      max-height: 78%;
+      overflow-y: auto;
+      border-radius: 18px;
+      opacity: 0.3;
+      transform: scaleY(0.04);
+      transform-origin: top center;
+      box-shadow: 0 16px 30px #17263d66;
+      transition: transform 500ms cubic-bezier(0.22, 0.8, 0.25, 1), opacity 260ms ease;
+    }
+    .quiz-overlay.is-open .quiz-scroll {
+      opacity: 1;
+      transform: scaleY(1);
+    }
+    .quiz-rod {
+      height: 18px;
+      border: 1px solid #a97936;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffe9ae, #bd8740 46%, #f5d894 72%, #a66c2d);
+      box-shadow: inset 0 2px 3px #fff3cc, 0 2px 4px #60451e66;
+    }
+    .quiz-paper {
+      padding: 16px 22px;
+      border-right: 3px solid #d6b66f;
+      border-left: 3px solid #d6b66f;
+      background:
+        radial-gradient(ellipse at 18% 0%, #fffef4aa, transparent 62%),
+        repeating-linear-gradient(0deg, #fff4d5, #fff4d5 7px, #f8edcc 8px);
+      color: #473b2b;
+      text-align: center;
+    }
+    .quiz-paper h2 {
+      margin: 0;
+      color: #714d24;
+      font-size: 32px;
+    }
+    .quiz-prompt {
+      margin: 4px 0 12px;
+      font-size: 20px;
+    }
+    .quiz-equations {
+      display: grid;
+      gap: 7px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .quiz-equation {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 48px;
+      font-size: 30px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+    .quiz-blank {
+      display: inline-flex;
+      min-width: 62px;
+      min-height: 43px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 8px;
+      border: 3px dashed #b48743;
+      border-radius: 9px;
+      background: #fffdf4;
+      color: #246c66;
+    }
+    .quiz-blank.current {
+      border-color: #e27f38;
+      animation: quiz-pulse 800ms ease-in-out infinite alternate;
+    }
+    .quiz-blank.filled {
+      border-style: solid;
+      border-color: #52966e;
+      background: #e1f4df;
+    }
+    .quiz-answers {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .quiz-answer-card {
+      min-width: 64px;
+      min-height: 54px;
+      padding: 6px 16px;
+      border: 2px solid #bd8740;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #fffefa, #f3d99e);
+      color: #463821;
+      font-size: 28px;
+      font-weight: 800;
+      box-shadow: 0 3px 0 #b88a4e;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    .quiz-answer-card:hover:not(:disabled) {
+      transform: translateY(-2px);
+      background: #fff3c9;
+    }
+    .quiz-answer-card:disabled {
+      border-color: #64a77a;
+      background: #d7eed9;
+      color: #286343;
+      box-shadow: none;
+      cursor: default;
+    }
+    .quiz-answer-card.shake { animation: quiz-shake 320ms ease; }
+    .quiz-feedback {
+      min-height: 1.5em;
+      margin: 10px 0 0;
+      color: #745328;
+      font-size: 20px;
+      font-weight: 700;
+    }
+    .quiz-feedback.is-error { color: #a74637; }
+    .quiz-feedback.is-success { color: #28704b; }
+    .bomb-feedback {
+      top: 24%;
+      max-width: 90%;
+      border-color: #ffb264;
+      background: #fff8e9f2;
+      color: #a84624;
+      box-shadow: 0 8px 26px #8b3c2744;
+    }
+    .bomb-feedback strong { display: block; font-size: 46px; }
+    .bomb-feedback span {
+      display: block;
+      margin-top: 5px;
+      color: #664a38;
+      font-size: 22px;
+    }
+    .bomb-input-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: #18324c99;
+    }
+    .bomb-input-overlay.is-open { display: flex; }
+    .bomb-input-dialog {
+      width: min(440px, 100%);
+      padding: 24px;
+      border: 2px solid #f6a14e;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #fffdf6, #ffe9cb);
+      box-shadow: 0 14px 36px #17263d66;
+      text-align: center;
+    }
+    .bomb-input-dialog h2 {
+      margin: 0 0 8px;
+      color: #9a4927;
+      font-size: 30px;
+    }
+    .bomb-input-dialog p { margin: 0 0 14px; font-size: 18px; }
+    .bomb-input-dialog input {
+      width: 100%;
+      min-height: 54px;
+      padding: 8px 12px;
+      border: 2px solid #d6a35c;
+      border-radius: 12px;
+      color: #273f54;
+      background: #fff;
+      font-size: 28px;
+      text-align: center;
+    }
+    .bomb-input-error {
+      min-height: 1.4em;
+      margin: 8px 0;
+      color: #ae342d;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .bomb-input-actions { display: flex; justify-content: center; gap: 10px; }
+    .bomb-input-actions button { min-width: 104px; min-height: 46px; font-size: 17px; }
+    .bomb-input-actions .cancel-bomb { background: #dce8f1; }
+    @keyframes quiz-pulse {
+      to { box-shadow: 0 0 0 5px #f4a24a55; }
+    }
+    @keyframes quiz-shake {
+      25% { transform: translateX(-6px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-4px); }
+    }
     .hint {
       margin: 10px 2px 0;
       color: #587491;
@@ -133,11 +370,28 @@ game_html = r"""
       line-height: 1.5;
     }
     @media (max-width: 520px) {
-      .game { padding: 8px; border-radius: 12px; }
+      .game { zoom: 1; padding: 8px; border-radius: 12px; }
       .toolbar { align-items: flex-start; }
       .stat { min-width: 76px; padding: 7px 9px; }
       .stat-value { font-size: 16px; }
       button { padding: 9px 10px; font-size: 12px; }
+      .feedback { max-width: 94%; padding: 10px 14px; font-size: 26px; }
+      .quiz-overlay { padding: 16% 3% 3%; }
+      .quiz-scroll { width: 96%; max-height: 80%; }
+      .quiz-paper { padding: 10px 12px; }
+      .quiz-paper h2 { font-size: 25px; }
+      .quiz-prompt { margin: 3px 0 8px; font-size: 16px; }
+      .quiz-equations { gap: 4px; }
+      .quiz-equation { min-height: 38px; gap: 4px; font-size: 22px; }
+      .quiz-blank { min-width: 46px; min-height: 34px; padding: 0 5px; }
+      .quiz-answers { gap: 7px; margin-top: 8px; }
+      .quiz-answer-card { min-width: 48px; min-height: 44px; padding: 4px 10px; font-size: 22px; }
+      .quiz-feedback { margin-top: 7px; font-size: 16px; }
+      .bomb-feedback strong { font-size: 34px; }
+      .bomb-feedback span { font-size: 17px; }
+      .bomb-input-dialog { padding: 18px; }
+      .bomb-input-dialog h2 { font-size: 25px; }
+      .bomb-input-dialog p { font-size: 16px; }
     }
   </style>
 </head>
@@ -148,53 +402,119 @@ game_html = r"""
         <div class="stat"><span class="stat-label">점수</span><strong class="stat-value" id="score">0</strong></div>
         <div class="stat"><span class="stat-label">남은 버블</span><strong class="stat-value" id="remaining">0</strong></div>
         <div class="stat"><span class="stat-label">슈터 숫자</span><strong class="stat-value" id="shooter">--</strong></div>
-        <div class="stat"><span class="stat-label">다음 줄까지</span><strong class="stat-value" id="shots-left">5</strong></div>
+        <div class="stat"><span class="stat-label">다음 줄까지</span><strong class="stat-value" id="shots-left">7</strong></div>
       </div>
       <button id="restart" type="button">새 게임</button>
     </div>
     <div class="stage">
-      <canvas id="board" width="900" height="700" aria-label="버블 슈터 게임판"></canvas>
+      <canvas id="board" width="900" height="900" aria-label="버블 슈터 게임판"></canvas>
       <div class="message" id="message"><strong></strong><span></span></div>
+      <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+      <div class="quiz-overlay" id="quiz-overlay" aria-hidden="true">
+        <div class="quiz-scroll" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+          <div class="quiz-rod"></div>
+          <div class="quiz-paper">
+            <h2 id="quiz-title">곱셈으로 몫 찾기</h2>
+            <p class="quiz-prompt">빈칸에 알맞은 수를 위에서부터 차례로 골라 보세요!</p>
+            <ol class="quiz-equations" id="quiz-equations"></ol>
+            <div class="quiz-answers" id="quiz-answers"></div>
+            <p class="quiz-feedback" id="quiz-feedback" role="status" aria-live="polite"></p>
+          </div>
+          <div class="quiz-rod"></div>
+        </div>
+      </div>
+      <div class="feedback bomb-feedback" id="bomb-feedback" role="status" aria-live="polite">
+        <strong></strong><span></span>
+      </div>
+      <div class="bomb-input-overlay" id="bomb-input-overlay" aria-hidden="true">
+        <form class="bomb-input-dialog" id="bomb-input-form" role="dialog" aria-modal="true" aria-labelledby="bomb-input-title" novalidate>
+          <h2 id="bomb-input-title">최대공약수 폭탄</h2>
+          <p>두 버블의 최대공약수를 예상해 숫자로 입력해 보세요.</p>
+          <input id="bomb-input" type="number" inputmode="numeric" step="1" autocomplete="off" aria-label="폭탄 숫자">
+          <div class="bomb-input-error" id="bomb-input-error" role="status" aria-live="polite"></div>
+          <div class="bomb-input-actions">
+            <button type="submit">확인</button>
+            <button class="cancel-bomb" id="bomb-input-cancel" type="button">취소</button>
+          </div>
+        </form>
+      </div>
     </div>
-    <p class="hint">마우스나 손가락으로 조준하고 클릭 또는 탭해 발사하세요. 점선은 벽 반사를 포함한 예상 궤적입니다.</p>
+    <p class="hint">마우스나 손가락으로 조준하고 클릭 또는 탭해 발사하세요. 짝수는 파랑·청록, 홀수는 노랑·주황 계열이에요. 점선은 예상 궤적입니다. 불타는 오른쪽 아래 버블을 눌러 최대공약수를 입력하고, 사용 후 5번 더 쏘면 다시 준비돼요.</p>
   </main>
   <script>
     "use strict";
     const canvas = document.getElementById("board");
+    const stageEl = canvas.parentElement;
     const ctx = canvas.getContext("2d");
     const scoreEl = document.getElementById("score");
     const remainingEl = document.getElementById("remaining");
     const shooterEl = document.getElementById("shooter");
     const shotsLeftEl = document.getElementById("shots-left");
     const messageEl = document.getElementById("message");
+    const feedbackEl = document.getElementById("feedback");
+    const quizOverlay = document.getElementById("quiz-overlay");
+    const quizEquationsEl = document.getElementById("quiz-equations");
+    const quizAnswersEl = document.getElementById("quiz-answers");
+    const quizFeedbackEl = document.getElementById("quiz-feedback");
+    const bombFeedbackEl = document.getElementById("bomb-feedback");
+    const bombInputOverlay = document.getElementById("bomb-input-overlay");
+    const bombInputForm = document.getElementById("bomb-input-form");
+    const bombInput = document.getElementById("bomb-input");
+    const bombInputError = document.getElementById("bomb-input-error");
+    const bombInputCancel = document.getElementById("bomb-input-cancel");
 
     const WIDTH = canvas.width;
     const HEIGHT = canvas.height;
-    const RADIUS = 20;
+    const RADIUS = 32;
     const DIAMETER = RADIUS * 2;
-    const COLS = 16;
-    const DX = 48;
-    const DY = 42;
+    const COLS = 13;
+    const DX = 66;
+    const DY = 57;
     const TOP = 48;
     const SHOOTER_X = WIDTH / 2;
-    const SHOOTER_Y = 638;
-    const DANGER_Y = 580;
-    const SHOT_INITIAL_SPEED = 140;
+    const SHOOTER_Y = 822;
+    const GCD_BOMB_RADIUS = 26;
+    const GCD_BOMB_X = WIDTH - GCD_BOMB_RADIUS - 20;
+    const GCD_BOMB_Y = HEIGHT - GCD_BOMB_RADIUS - 20;
+    const GCD_BOMB_COOLDOWN_SHOTS = 5;
+    const DANGER_Y = 764;
+    const SHOT_INITIAL_SPEED = 190;
     const SHOT_ACCELERATION = 1700;
-    const SHOT_MAX_SPEED = 850;
-    const BASE_X = (WIDTH - ((COLS - 1) * DX + DIAMETER)) / 2 + RADIUS;
-    const SHOOTER_VALUES = [4, 6, 8, 9];
+    const SHOT_MAX_SPEED = 900;
+    const BASE_X = (WIDTH - ((COLS - 0.5) * DX + DIAMETER)) / 2 + RADIUS;
+    const SHOOTER_VALUES = [2, 4, 5, 6, 8, 9];
+    const SHOTS_PER_NEW_ROW = 7;
+    const NORMAL_POP_LIMIT = 6;
+    const RARE_BIG_POP_LIMIT = 7;
+    const RARE_BIG_POP_CHANCE = 0.005;
+    const TWO_SHOT_POP_LIMIT = 2;
+    const QUIZ_CHANCE = 0.33;
+    const QUIZ_INTRO_MS = 1350;
+    const QUIZ_CLOSE_MS = 500;
     const POP_STEP_MS = 240;
-    const POP_DURATION_MS = 220;
+    const POP_DURATION_MS = 300;
     const DROP_STEP_MS = 90;
     const DROP_DURATION_MS = 650;
-    const BUBBLE_VALUES = Array.from({length: 97}, (_, index) => index + 4)
-      .filter(value => [2, 3, 4, 5, 6, 7, 8, 9].some(divisor => value % divisor === 0));
-    const TWO_DIGIT_BUBBLE_VALUES = BUBBLE_VALUES.filter(value => value >= 10);
-    const ONE_DIGIT_BUBBLE_VALUES = BUBBLE_VALUES.filter(value => value < 10);
-    const COLORS = ["#35c7b2", "#4d9cff", "#ff9b55", "#a879f5", "#f05c9b", "#edbd37"];
-    const MATCH_VALUES = TWO_DIGIT_BUBBLE_VALUES
-      .filter(value => SHOOTER_VALUES.some(target => value % target === 0));
+    const EXTRA_BUBBLE_VALUES = [54, 56, 63, 64, 72, 60, 70, 80, 81, 90];
+    const BUBBLE_VALUES = [
+      ...Array.from({length: 41}, (_, index) => index + 10),
+      ...EXTRA_BUBBLE_VALUES
+    ]
+      .filter(value => SHOOTER_VALUES.some(divisor => value % divisor === 0));
+    const EVEN_PALETTES = [
+      {base: "#ff981f", highlight: "#fff0bf", shadow: "#a34a10"},
+      {base: "#ff7900", highlight: "#ffe0ad", shadow: "#983b0c"}
+    ];
+    const ODD_PALETTES = [
+      {base: "#33c96b", highlight: "#d4ffe2", shadow: "#145a34"},
+      {base: "#82d93c", highlight: "#e9ffc7", shadow: "#38651c"}
+    ];
+    const FOUR_MULTIPLE_VALUES = BUBBLE_VALUES.filter(value => value % 4 === 0);
+    const NON_FOUR_BUBBLE_VALUES = BUBBLE_VALUES.filter(value => value % 4 !== 0);
+    const EVEN_BUBBLE_VALUES = NON_FOUR_BUBBLE_VALUES.filter(value => value % 2 === 0);
+    const ODD_BUBBLE_VALUES = NON_FOUR_BUBBLE_VALUES.filter(value => value % 2 === 1);
+    const FOUR_CLUSTER_SIZES = [2, 2, 2, 2, 3, 3, 3, 3, 5, 6];
+    const FOUR_CLUSTER_COUNT = 10;
 
     let grid;
     let score;
@@ -204,35 +524,151 @@ game_html = r"""
     let aim = {x: SHOOTER_X, y: TOP};
     let state;
     let popAnimation;
+    let feedbackTimeout;
+    let pendingQuiz = null;
+    let activeQuiz = null;
+    let quizResumeState = "playing";
+    let quizIndex = 0;
+    let quizIntroTimer;
+    let quizCloseTimer;
+    let gcdBombValue = null;
+    let gcdBombSelected = false;
+    let gcdBombReadyAtShot = 0;
+    let bombInputPreviousState = "playing";
+    let bombFeedbackTimeout;
     let lastTime = 0;
 
     function randomItem(items) {
       return items[Math.floor(Math.random() * items.length)];
     }
 
-    function randomBubbleValue() {
-      if (Math.random() < 0.95) {
-        return Math.random() < 0.78
-          ? randomItem(MATCH_VALUES)
-          : randomItem(TWO_DIGIT_BUBBLE_VALUES);
+    function randomBubbleValue(isEven) {
+      return randomItem(isEven ? EVEN_BUBBLE_VALUES : ODD_BUBBLE_VALUES);
+    }
+
+    function randomShooterFrom(candidates, matchCounts = null) {
+      const weights = candidates.map(value =>
+        (value === 2 ? 0.05 : value === 4 ? 0.1 : 0.2125)
+          * (matchCounts ? Math.sqrt(matchCounts.get(value)) : 1)
+      );
+      let pick = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+      for (let index = 0; index < candidates.length; index++) {
+        pick -= weights[index];
+        if (pick < 0) return candidates[index];
       }
-      return randomItem(ONE_DIGIT_BUBBLE_VALUES);
+      return candidates[candidates.length - 1];
+    }
+
+    function randomShooterValue() {
+      const topRow = grid.find(row => row.some(value => value !== null));
+      const topValues = topRow ? topRow.filter(value => value !== null) : [];
+      if (!topValues.length) return randomShooterFrom(SHOOTER_VALUES);
+
+      const matchCounts = new Map(SHOOTER_VALUES.map(shooter => [
+        shooter,
+        topValues.filter(value => value % shooter === 0).length
+      ]));
+      const matching = SHOOTER_VALUES.filter(shooter => matchCounts.get(shooter) > 0);
+      const nonMatching = SHOOTER_VALUES.filter(shooter => matchCounts.get(shooter) === 0);
+      if (Math.random() < 0.9 && matching.length) {
+        return randomShooterFrom(matching, matchCounts);
+      }
+      if (nonMatching.length) return randomShooterFrom(nonMatching);
+
+      // When all allowed values can pop the top row, prefer the least useful one for the miss chance.
+      const fewestMatches = Math.min(...matchCounts.values());
+      const leastHelpful = SHOOTER_VALUES.filter(
+        shooter => matchCounts.get(shooter) === fewestMatches
+      );
+      return randomShooterFrom(leastHelpful, matchCounts);
+    }
+
+    function paletteForValue(value) {
+      if (value % 2 === 0) {
+        return EVEN_PALETTES[value % 4 === 0 ? 0 : 1];
+      }
+      return ODD_PALETTES[value % 5 === 0 ? 1 : 0];
     }
 
     function newRow() {
-      return Array.from({length: COLS}, randomBubbleValue);
+      const currentValues = grid.flat().filter(value => value !== null);
+      const currentEvenCount = currentValues.filter(value => value % 2 === 0).length;
+      const targetEvenCount = Math.round((currentValues.length + COLS) / 2)
+        + Math.floor(Math.random() * 5) - 2;
+      const evenCount = Math.max(0, Math.min(COLS, targetEvenCount - currentEvenCount));
+      const parities = Array.from({length: COLS}, (_, index) => index < evenCount);
+
+      for (let index = parities.length - 1; index > 0; index--) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [parities[index], parities[swapIndex]] = [parities[swapIndex], parities[index]];
+      }
+
+      return parities.map(randomBubbleValue);
     }
 
     function newGame() {
-      grid = Array.from({length: 9}, newRow);
+      clearTimeout(quizIntroTimer);
+      clearTimeout(quizCloseTimer);
+      clearTimeout(bombFeedbackTimeout);
+      grid = Array.from({length: 7}, () => Array(COLS).fill(null));
+      placeFourClusters();
+      fillInitialBubblesBalanced();
       score = 0;
-      shooterValue = randomItem(SHOOTER_VALUES);
+      shooterValue = randomShooterValue();
       shotCount = 0;
       flight = null;
       popAnimation = null;
       state = "playing";
       messageEl.style.display = "none";
+      feedbackEl.style.display = "none";
+      feedbackEl.classList.remove("is-visible");
+      quizOverlay.classList.remove("is-visible", "is-open");
+      quizOverlay.setAttribute("aria-hidden", "true");
+      quizEquationsEl.replaceChildren();
+      quizAnswersEl.replaceChildren();
+      quizFeedbackEl.textContent = "";
+      pendingQuiz = null;
+      activeQuiz = null;
+      quizIndex = 0;
+      quizIntroTimer = null;
+      quizCloseTimer = null;
+      gcdBombValue = null;
+      gcdBombSelected = false;
+      gcdBombReadyAtShot = 0;
+      bombInputOverlay.classList.remove("is-open");
+      bombInputOverlay.setAttribute("aria-hidden", "true");
+      bombInput.value = "";
+      bombInputError.textContent = "";
+      bombFeedbackEl.style.display = "none";
+      bombFeedbackEl.classList.remove("is-visible");
+      clearTimeout(feedbackTimeout);
       updateStats();
+    }
+
+    function fillInitialBubblesBalanced() {
+      const emptyCells = [];
+      let evenCount = 0;
+      for (let row = 0; row < grid.length; row++) {
+        for (let col = 0; col < COLS; col++) {
+          if (grid[row][col] === null) emptyCells.push([row, col]);
+          else if (grid[row][col] % 2 === 0) evenCount++;
+        }
+      }
+
+      const targetEvenCount = Math.round(grid.length * COLS / 2)
+        + Math.floor(Math.random() * 7) - 3;
+      const evenToAdd = Math.max(
+        0,
+        Math.min(emptyCells.length, targetEvenCount - evenCount)
+      );
+      for (let index = emptyCells.length - 1; index > 0; index--) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [emptyCells[index], emptyCells[swapIndex]] = [emptyCells[swapIndex], emptyCells[index]];
+      }
+
+      emptyCells.forEach(([row, col], index) => {
+        grid[row][col] = randomBubbleValue(index < evenToAdd);
+      });
     }
 
     function cellCenter(row, col) {
@@ -260,6 +696,57 @@ game_html = r"""
       return result;
     }
 
+    function placeFourClusters() {
+      const fourCells = new Set();
+      let clustersPlaced = 0;
+      let attempts = 0;
+
+      while (clustersPlaced < FOUR_CLUSTER_COUNT && attempts < 100) {
+        attempts++;
+        const starts = [];
+        for (let row = 0; row < grid.length; row++) {
+          for (let col = 0; col < COLS; col++) {
+            const key = `${row}:${col}`;
+            if (!fourCells.has(key) && !neighbors(row, col).some(([r, c]) =>
+              fourCells.has(`${r}:${c}`)
+            )) {
+              starts.push([row, col]);
+            }
+          }
+        }
+        if (!starts.length) break;
+
+        const [startRow, startCol] = randomItem(starts);
+        const cluster = new Set([`${startRow}:${startCol}`]);
+        const targetSize = randomItem(FOUR_CLUSTER_SIZES);
+        while (cluster.size < targetSize) {
+          const frontier = new Set();
+          for (const key of cluster) {
+            const [row, col] = key.split(":").map(Number);
+            for (const [nextRow, nextCol] of neighbors(row, col)) {
+              const nextKey = `${nextRow}:${nextCol}`;
+              if (!fourCells.has(nextKey) && !cluster.has(nextKey)
+                  && !neighbors(nextRow, nextCol).some(([r, c]) =>
+                    fourCells.has(`${r}:${c}`)
+                  )) {
+                frontier.add(nextKey);
+              }
+            }
+          }
+          if (!frontier.size) break;
+          cluster.add(randomItem([...frontier]));
+        }
+
+        if (![2, 3, 5, 6].includes(cluster.size)) continue;
+        for (const key of cluster) {
+          const [row, col] = key.split(":").map(Number);
+          fourCells.add(key);
+          grid[row][col] = randomItem(FOUR_MULTIPLE_VALUES);
+        }
+        clustersPlaced++;
+      }
+    }
+
     function bubbleMatches(value, divisor) {
       return Number.isInteger(value) && value % divisor === 0;
     }
@@ -272,13 +759,246 @@ game_html = r"""
         : 0;
       remainingEl.textContent = (onBoard + animating).toString();
       shooterEl.textContent = shooterValue.toString();
-      shotsLeftEl.textContent = (5 - (shotCount % 5)).toString();
+      shotsLeftEl.textContent = (SHOTS_PER_NEW_ROW - (shotCount % SHOTS_PER_NEW_ROW)).toString();
     }
 
     function showMessage(title, detail) {
       messageEl.querySelector("strong").textContent = title;
       messageEl.querySelector("span").textContent = detail;
       messageEl.style.display = "block";
+    }
+
+    function showFeedback(text, duration = 3000) {
+      feedbackEl.textContent = text;
+      feedbackEl.style.removeProperty("left");
+      feedbackEl.style.removeProperty("top");
+      feedbackEl.style.display = "block";
+      feedbackEl.classList.remove("is-visible");
+      requestAnimationFrame(() => feedbackEl.classList.add("is-visible"));
+      clearTimeout(feedbackTimeout);
+      feedbackTimeout = setTimeout(() => {
+        feedbackEl.classList.remove("is-visible");
+        feedbackTimeout = setTimeout(() => {
+          feedbackEl.style.display = "none";
+        }, 180);
+      }, Math.max(0, duration - 180));
+    }
+
+    function showPopSubtitle(text, poppedBubbles, duration = 1350) {
+      showFeedback(text, duration);
+      if (!poppedBubbles.length) return;
+
+      const minX = Math.min(...poppedBubbles.map(bubble => bubble.x));
+      const maxX = Math.max(...poppedBubbles.map(bubble => bubble.x));
+      const bottomY = Math.max(...poppedBubbles.map(bubble => bubble.y + RADIUS));
+      const scaleX = stageEl.clientWidth / WIDTH;
+      const scaleY = stageEl.clientHeight / HEIGHT;
+      const margin = 10;
+      const feedbackWidth = feedbackEl.offsetWidth;
+      const feedbackHeight = feedbackEl.offsetHeight;
+      const minLeft = margin + feedbackWidth / 2;
+      const maxLeft = Math.max(minLeft, stageEl.clientWidth - margin - feedbackWidth / 2);
+      const left = Math.max(minLeft, Math.min((minX + maxX) / 2 * scaleX, maxLeft));
+      const maxTop = Math.max(margin, stageEl.clientHeight - feedbackHeight - margin);
+      const top = Math.max(margin, Math.min((bottomY + 12) * scaleY, maxTop));
+      feedbackEl.style.left = `${left}px`;
+      feedbackEl.style.top = `${top}px`;
+    }
+
+    function showBombResult(title, detail, duration = 1900) {
+      const [titleEl, detailEl] = bombFeedbackEl.children;
+      titleEl.textContent = title;
+      detailEl.textContent = detail;
+      clearTimeout(feedbackTimeout);
+      feedbackEl.style.display = "none";
+      feedbackEl.classList.remove("is-visible");
+      bombFeedbackEl.style.display = "block";
+      bombFeedbackEl.classList.remove("is-visible");
+      requestAnimationFrame(() => bombFeedbackEl.classList.add("is-visible"));
+      clearTimeout(bombFeedbackTimeout);
+      bombFeedbackTimeout = setTimeout(() => {
+        bombFeedbackEl.classList.remove("is-visible");
+        bombFeedbackTimeout = setTimeout(() => {
+          bombFeedbackEl.style.display = "none";
+        }, 180);
+      }, Math.max(0, duration - 180));
+    }
+
+    function openBombInput() {
+      if (state !== "playing" || flight || shotCount < gcdBombReadyAtShot) return;
+      bombInput.value = "";
+      bombInputError.textContent = "";
+      bombInputOverlay.classList.add("is-open");
+      bombInputOverlay.setAttribute("aria-hidden", "false");
+      bombInputPreviousState = state;
+      state = "bomb-input";
+      setTimeout(() => bombInput.focus(), 0);
+    }
+
+    function closeBombInput() {
+      bombInputOverlay.classList.remove("is-open");
+      bombInputOverlay.setAttribute("aria-hidden", "true");
+      if (state === "bomb-input") state = bombInputPreviousState;
+    }
+
+    bombInputForm.addEventListener("submit", event => {
+      event.preventDefault();
+      const rawValue = bombInput.value.trim();
+      const value = Number(rawValue);
+      if (value === 1) {
+        bombInputError.textContent = "1은 최대공약수 폭탄으로 쓸 수 없어요!";
+        bombInput.focus();
+        return;
+      }
+      if (!rawValue || !Number.isSafeInteger(value) || value < 2) {
+        bombInputError.textContent = "2 이상의 자연수를 입력해 주세요.";
+        bombInput.focus();
+        return;
+      }
+      gcdBombValue = value;
+      gcdBombSelected = true;
+      closeBombInput();
+    });
+    bombInputCancel.addEventListener("click", closeBombInput);
+
+    function startQuiz(quiz) {
+      activeQuiz = {
+        ...quiz,
+        answers: quiz.poppedValues.map(value => value / quiz.shooterValue)
+      };
+      quizIndex = 0;
+      quizResumeState = state;
+      state = "quiz";
+      showPopSubtitle(quiz.subtitle, quiz.poppedBubbles, QUIZ_INTRO_MS);
+      quizIntroTimer = setTimeout(() => {
+        if (state !== "quiz" || !activeQuiz) return;
+        renderQuiz();
+        quizOverlay.setAttribute("aria-hidden", "false");
+        quizOverlay.classList.add("is-visible");
+        requestAnimationFrame(() => {
+          if (state === "quiz" && activeQuiz) quizOverlay.classList.add("is-open");
+        });
+      }, QUIZ_INTRO_MS + 20);
+    }
+
+    function renderQuiz() {
+      quizEquationsEl.replaceChildren();
+      quizAnswersEl.replaceChildren();
+      quizFeedbackEl.className = "quiz-feedback";
+
+      activeQuiz.poppedValues.forEach((value, index) => {
+        const equation = document.createElement("li");
+        equation.className = "quiz-equation";
+        const blank = document.createElement("span");
+        blank.className = `quiz-blank${index === 0 ? " current" : ""}`;
+        blank.dataset.index = String(index);
+        blank.textContent = "□";
+
+        if (index % 2 === 0) {
+          equation.append(blank, document.createTextNode(` × ${activeQuiz.shooterValue} = ${value}`));
+        } else {
+          equation.append(
+            document.createTextNode(`${activeQuiz.shooterValue} × `),
+            blank,
+            document.createTextNode(` = ${value}`)
+          );
+        }
+        quizEquationsEl.append(equation);
+      });
+
+      const answerValues = activeQuiz.answers;
+      const correctValues = new Set(answerValues);
+      const distractors = new Set();
+      for (const answer of answerValues) {
+        for (const candidate of [answer + 1, answer - 1]) {
+          if (candidate > 0 && !correctValues.has(candidate)) distractors.add(candidate);
+          if (distractors.size === 2) break;
+        }
+        if (distractors.size === 2) break;
+      }
+      let nextDistractor = Math.max(...answerValues) + 1;
+      while (distractors.size < 2) {
+        if (!correctValues.has(nextDistractor)) distractors.add(nextDistractor);
+        nextDistractor++;
+      }
+
+      const options = [
+        ...answerValues,
+        ...distractors
+      ];
+      for (let index = options.length - 1; index > 0; index--) {
+        const swapIndex = Math.floor(Math.random() * (index + 1));
+        [options[index], options[swapIndex]] = [options[swapIndex], options[index]];
+      }
+
+      options.forEach(value => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "quiz-answer-card";
+        card.dataset.value = String(value);
+        card.textContent = String(value);
+        card.addEventListener("click", handleQuizAnswer);
+        quizAnswersEl.append(card);
+      });
+      quizFeedbackEl.textContent = "첫 번째 식의 빈칸부터 채워 보세요!";
+    }
+
+    function handleQuizAnswer(event) {
+      if (!activeQuiz) return;
+      const card = event.currentTarget;
+      const selectedValue = Number(card.dataset.value);
+      const expectedValue = activeQuiz.answers[quizIndex];
+      if (selectedValue !== expectedValue) {
+        const isLaterAnswer = activeQuiz.answers.some(
+          (answer, index) => index > quizIndex && answer === selectedValue
+        );
+        quizFeedbackEl.className = "quiz-feedback is-error";
+        quizFeedbackEl.textContent = isLaterAnswer
+          ? `먼저 ${quizIndex + 1}번째 식의 빈칸부터 채워 보세요!`
+          : "몫을 다시 계산해 보세요!";
+        card.classList.remove("shake");
+        void card.offsetWidth;
+        card.classList.add("shake");
+        return;
+      }
+
+      const blank = quizEquationsEl.children[quizIndex].querySelector(".quiz-blank");
+      blank.textContent = String(selectedValue);
+      blank.classList.remove("current");
+      blank.classList.add("filled");
+      card.disabled = true;
+      quizIndex++;
+
+      if (quizIndex === activeQuiz.answers.length) {
+        quizFeedbackEl.className = "quiz-feedback is-success";
+        quizFeedbackEl.textContent = "모두 맞혔어요! 잘했어요!";
+        quizAnswersEl.querySelectorAll("button").forEach(option => {
+          option.disabled = true;
+        });
+        quizCloseTimer = setTimeout(closeQuiz, 850);
+        return;
+      }
+
+      quizEquationsEl.children[quizIndex]
+        .querySelector(".quiz-blank")
+        .classList.add("current");
+      quizFeedbackEl.className = "quiz-feedback is-success";
+      quizFeedbackEl.textContent = `좋아요! 이제 ${quizIndex + 1}번째 식을 채워 보세요.`;
+    }
+
+    function closeQuiz() {
+      quizOverlay.classList.remove("is-open");
+      quizCloseTimer = setTimeout(() => {
+        quizOverlay.classList.remove("is-visible");
+        quizOverlay.setAttribute("aria-hidden", "true");
+        feedbackEl.classList.remove("is-visible");
+        feedbackEl.style.display = "none";
+        clearTimeout(feedbackTimeout);
+        activeQuiz = null;
+        state = quizResumeState;
+        quizCloseTimer = null;
+        updateStats();
+      }, QUIZ_CLOSE_MS);
     }
 
     function finishIfNeeded() {
@@ -344,9 +1064,113 @@ game_html = r"""
       return false;
     }
 
+    function gcd(a, b) {
+      while (b !== 0) {
+        const remainder = a % b;
+        a = b;
+        b = remainder;
+      }
+      return a;
+    }
+
+    function distanceToSegment(point, start, end) {
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const lengthSquared = dx * dx + dy * dy;
+      const projection = lengthSquared === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
+      return Math.hypot(
+        point.x - (start.x + projection * dx),
+        point.y - (start.y + projection * dy)
+      );
+    }
+
+    function distanceToTrajectory(point, path) {
+      let minimum = Infinity;
+      for (let index = 1; index < path.length; index++) {
+        minimum = Math.min(minimum, distanceToSegment(point, path[index - 1], path[index]));
+      }
+      return minimum;
+    }
+
+    function findGcdTargetPair(path, impactPoint) {
+      if (impactPoint.y <= TOP - RADIUS) return null;
+      let bestPair = null;
+      let bestScore = Infinity;
+      for (let row = 0; row < grid.length; row++) {
+        for (let col = 0; col < COLS; col++) {
+          const value = grid[row][col];
+          if (value === null) continue;
+          const firstCenter = cellCenter(row, col);
+          for (const [otherRow, otherCol] of neighbors(row, col)) {
+            if (otherRow < row || (otherRow === row && otherCol <= col)) continue;
+            const otherValue = grid[otherRow][otherCol];
+            if (otherValue === null) continue;
+            const divisor = gcd(value, otherValue);
+            if (divisor < 2) continue;
+            const secondCenter = cellCenter(otherRow, otherCol);
+            const midpoint = {
+              x: (firstCenter.x + secondCenter.x) / 2,
+              y: (firstCenter.y + secondCenter.y) / 2
+            };
+            const lineDistance = distanceToTrajectory(midpoint, path);
+            const impactDistance = Math.hypot(
+              midpoint.x - impactPoint.x,
+              midpoint.y - impactPoint.y
+            );
+            if (lineDistance > RADIUS * 0.65 || impactDistance > RADIUS * 2.5) continue;
+            const score = lineDistance + impactDistance * 0.35;
+            if (score >= bestScore) continue;
+            bestScore = score;
+            bestPair = {
+              a: {row, col, value, ...firstCenter},
+              b: {row: otherRow, col: otherCol, value: otherValue, ...secondCenter},
+              midpoint,
+              divisor
+            };
+          }
+        }
+      }
+      return bestPair;
+    }
+
+    function drawGcdPairHighlight(pair, time) {
+      if (!pair) return;
+      const pulse = 0.82 + Math.sin(time / 100) * 0.12;
+      ctx.save();
+      ctx.strokeStyle = "#ff552e";
+      ctx.lineWidth = 4;
+      ctx.shadowColor = "#ff6d36";
+      ctx.shadowBlur = 18 * pulse;
+      for (const bubble of [pair.a, pair.b]) {
+        ctx.beginPath();
+        ctx.arc(bubble.x, bubble.y, RADIUS + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function fire() {
       if (state !== "playing" || flight) return;
       const vector = targetVector(aim.x, aim.y);
+      let targetPair = null;
+      let value = shooterValue;
+      let kind = "normal";
+      if (gcdBombSelected && gcdBombValue !== null) {
+        const path = traceTrajectory(vector, false);
+        const impactPath = traceTrajectory(vector, true);
+        targetPair = findGcdTargetPair(path, impactPath[impactPath.length - 1]);
+        if (!targetPair) {
+          showFeedback("서로 붙어 있는 두 버블 사이를 조준해 보세요!", 1400);
+          return;
+        }
+        value = gcdBombValue;
+        kind = "gcd";
+        gcdBombValue = null;
+        gcdBombSelected = false;
+        gcdBombReadyAtShot = shotCount + GCD_BOMB_COOLDOWN_SHOTS + 1;
+      }
       flight = {
         x: SHOOTER_X,
         y: SHOOTER_Y - RADIUS - 2,
@@ -354,7 +1178,9 @@ game_html = r"""
         directionY: vector.y,
         speed: SHOT_INITIAL_SPEED,
         lastUpdate: performance.now(),
-        value: shooterValue
+        value,
+        kind,
+        targetPair
       };
     }
 
@@ -389,7 +1215,13 @@ game_html = r"""
           }
         }
       }
-      return [...found].map(key => key.split(":").map(Number));
+      const matches = [...found].map(key => key.split(":").map(Number));
+      if (divisor === 2) return matches.slice(0, TWO_SHOT_POP_LIMIT);
+      if (matches.length <= NORMAL_POP_LIMIT) return matches;
+      const popLimit = Math.random() < RARE_BIG_POP_CHANCE
+        ? RARE_BIG_POP_LIMIT
+        : NORMAL_POP_LIMIT;
+      return matches.slice(0, popLimit);
     }
 
     function removeFloatingBubbles() {
@@ -426,13 +1258,124 @@ game_html = r"""
     }
 
     function finishResolvedShot() {
+      const quiz = pendingQuiz;
+      pendingQuiz = null;
       popAnimation = null;
       state = "playing";
-      if (!finishIfNeeded() && shotCount % 5 === 0) {
+      if (!finishIfNeeded() && shotCount % SHOTS_PER_NEW_ROW === 0) {
         grid.unshift(newRow());
         finishIfNeeded();
       }
-      if (state === "playing") shooterValue = randomItem(SHOOTER_VALUES);
+      if (state === "playing") shooterValue = randomShooterValue();
+      updateStats();
+      if (quiz) startQuiz(quiz);
+    }
+
+    function bombBlastCells(pair) {
+      const candidates = new Map();
+      for (const bubble of [pair.a, pair.b]) {
+        candidates.set(`${bubble.row}:${bubble.col}`, [bubble.row, bubble.col]);
+        for (const [row, col] of neighbors(bubble.row, bubble.col)) {
+          candidates.set(`${row}:${col}`, [row, col]);
+        }
+      }
+      return [...candidates.values()].filter(([row, col]) => grid[row][col] !== null);
+    }
+
+    function addBombPenaltyBubbles(pair, count) {
+      const localCells = new Map();
+      const addCell = (row, col) => {
+        const key = `${row}:${col}`;
+        if (grid[row]?.[col] === null) localCells.set(key, [row, col]);
+      };
+      for (const bubble of [pair.a, pair.b]) {
+        for (const [row, col] of neighbors(bubble.row, bubble.col)) {
+          addCell(row, col);
+          for (const [nextRow, nextCol] of neighbors(row, col)) {
+            addCell(nextRow, nextCol);
+          }
+        }
+      }
+      const allEmptyCells = [];
+      grid.forEach((row, rowIndex) => {
+        row.forEach((value, colIndex) => {
+          if (value === null) allEmptyCells.push([rowIndex, colIndex]);
+        });
+      });
+      const candidates = new Map(localCells);
+      for (const [row, col] of allEmptyCells) {
+        const key = `${row}:${col}`;
+        if (!candidates.has(key)) candidates.set(key, [row, col]);
+      }
+      const orderedCells = [...candidates.values()].sort((first, second) => {
+        const firstCenter = cellCenter(first[0], first[1]);
+        const secondCenter = cellCenter(second[0], second[1]);
+        return Math.hypot(
+          firstCenter.x - pair.midpoint.x,
+          firstCenter.y - pair.midpoint.y
+        ) - Math.hypot(
+          secondCenter.x - pair.midpoint.x,
+          secondCenter.y - pair.midpoint.y
+        );
+      });
+      const added = orderedCells.slice(0, count);
+      for (const [row, col] of added) {
+        grid[row][col] = randomItem(BUBBLE_VALUES);
+      }
+      return added.length;
+    }
+
+    function resolveGcdBomb(x, y, value, pair) {
+      const pairStillExists = pair
+        && grid[pair.a.row]?.[pair.a.col] === pair.a.value
+        && grid[pair.b.row]?.[pair.b.col] === pair.b.value;
+      if (!pairStillExists) {
+        flight = null;
+        gcdBombValue = value;
+        gcdBombSelected = true;
+        gcdBombReadyAtShot = shotCount;
+        state = "playing";
+        showFeedback("두 버블 사이를 다시 조준해 보세요!", 1400);
+        return;
+      }
+
+      pendingQuiz = null;
+      flight = null;
+      shotCount++;
+      gcdBombReadyAtShot = shotCount + GCD_BOMB_COOLDOWN_SHOTS;
+      if (value === pair.divisor) {
+        const matches = bombBlastCells(pair);
+        const popping = matches.map(([row, col]) => {
+          const center = cellCenter(row, col);
+          return {
+            row,
+            col,
+            value: grid[row][col],
+            x: center.x,
+            y: center.y,
+            kind: "pop"
+          };
+        });
+        for (const [row, col] of matches) grid[row][col] = null;
+        const dropped = removeFloatingBubbles();
+        for (const item of dropped) grid[item.row][item.col] = null;
+        score += matches.length * 20 + dropped.length * 25 + 100;
+        popAnimation = {
+          items: popping.concat(dropped).map((item, index) => ({...item, index})),
+          startTime: performance.now(),
+          removedCount: 0
+        };
+        showBombResult("야호~! 최대공약수를 찾았다.", "");
+      } else {
+        addBombPenaltyBubbles(pair, 2 + Math.floor(Math.random() * 2));
+        popAnimation = {
+          items: [{x, y, value, kind: "pop", index: 0}],
+          startTime: performance.now(),
+          removedCount: 0
+        };
+        showBombResult("이런...", `(${pair.a.value}와 ${pair.b.value}의 최대공약수는 ${pair.divisor}예요)`);
+      }
+      state = "animating";
       updateStats();
     }
 
@@ -457,6 +1400,11 @@ game_html = r"""
     }
 
     function settleShot(x, y, value) {
+      pendingQuiz = null;
+      if (flight && flight.kind === "gcd") {
+        resolveGcdBomb(x, y, value, flight.targetPair);
+        return;
+      }
       const hit = nearestEmptyCell(x, y);
       if (!hit || TOP + hit.row * DY + RADIUS >= DANGER_Y) {
         flight = null;
@@ -471,6 +1419,18 @@ game_html = r"""
           const center = cellCenter(row, col);
           return {row, col, value: grid[row][col], x: center.x, y: center.y, kind: "pop"};
         });
+        const poppedValues = popping.map(item => item.value);
+        const subtitle = `${value}는 ${poppedValues.join(", ")}의 약수입니다.`;
+        if (poppedValues.length >= 2 && Math.random() < QUIZ_CHANCE) {
+          pendingQuiz = {
+            shooterValue: value,
+            poppedValues,
+            poppedBubbles: popping.map(({x, y}) => ({x, y})),
+            subtitle
+          };
+        } else {
+          showPopSubtitle(subtitle, popping, 1350);
+        }
         for (const [row, col] of matches) grid[row][col] = null;
         const dropped = removeFloatingBubbles();
         for (const item of dropped) grid[item.row][item.col] = null;
@@ -487,6 +1447,7 @@ game_html = r"""
         return;
       } else {
         grid[hit.row][hit.col] = value;
+        showFeedback("나누어떨어지지 않아요");
       }
       shotCount++;
       flight = null;
@@ -517,52 +1478,252 @@ game_html = r"""
       }
     }
 
-    function drawBubble(x, y, value, colorIndex, scale = 1, alpha = 1) {
+    function drawBubble(x, y, value, scale = 1, alpha = 1) {
       ctx.save();
       ctx.globalAlpha *= alpha;
       ctx.translate(x, y);
       ctx.scale(scale, scale);
-      x = 0;
-      y = 0;
-      const color = COLORS[Math.abs(value + colorIndex) % COLORS.length];
-      const gradient = ctx.createRadialGradient(x - 7, y - 9, 2, x, y, RADIUS + 2);
-      gradient.addColorStop(0, "#ffffff");
-      gradient.addColorStop(0.16, color);
-      gradient.addColorStop(1, "#6e91b4");
+      const palette = paletteForValue(value);
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetY = 3;
       ctx.beginPath();
-      ctx.arc(x, y, RADIUS, 0, Math.PI * 2);
+      ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = "#2b333a";
+      ctx.fill();
+      ctx.restore();
+
+      const gradient = ctx.createRadialGradient(
+        -RADIUS * 0.35,
+        -RADIUS * 0.38,
+        1,
+        RADIUS * 0.12,
+        RADIUS * 0.14,
+        RADIUS * 1.2
+      );
+      gradient.addColorStop(0, palette.highlight);
+      gradient.addColorStop(0.28, palette.base);
+      gradient.addColorStop(0.68, palette.base);
+      gradient.addColorStop(1, palette.shadow);
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
       ctx.fillStyle = gradient;
       ctx.fill();
+
+      const coloredHighlight = ctx.createRadialGradient(
+        -RADIUS * 0.35,
+        -RADIUS * 0.35,
+        0,
+        -RADIUS * 0.35,
+        -RADIUS * 0.35,
+        RADIUS * 0.35
+      );
+      coloredHighlight.addColorStop(0, palette.highlight);
+      coloredHighlight.addColorStop(0.4, palette.base);
+      coloredHighlight.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
+      ctx.save();
+      ctx.globalAlpha *= 0.22;
+      ctx.fillStyle = coloredHighlight;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha *= 0.3;
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = "#ffffffd9";
+      ctx.shadowBlur = 5;
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS - 1.5, Math.PI * 0.52, Math.PI * 1.48);
+      ctx.strokeStyle = palette.base;
+      ctx.shadowColor = palette.base;
       ctx.stroke();
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `700 ${value >= 100 ? 11 : value >= 10 ? 13 : 15}px system-ui, sans-serif`;
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS + 0.3, -Math.PI * 0.48, Math.PI * 0.05);
+      ctx.strokeStyle = palette.highlight;
+      ctx.shadowColor = palette.highlight;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS - 0.5, -Math.PI * 0.3, Math.PI * 0.28);
+      ctx.strokeStyle = palette.base;
+      ctx.shadowColor = palette.base;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS - 0.5, 0, Math.PI * 2);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = "rgba(30, 45, 55, 0.6)";
+      ctx.stroke();
+
+      ctx.fillStyle = "#FFFFFF";
+      const fontSize = value >= 100 ? 14 : value >= 10 ? 18 : 21;
+      ctx.font = `bold ${fontSize}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.shadowColor = "#294361";
+      ctx.shadowColor = "rgba(10, 15, 20, 0.65)";
       ctx.shadowBlur = 4;
-      ctx.fillText(value, x, y + 1);
+      ctx.shadowOffsetY = 2;
+      ctx.fillText(value, 0, 0);
+      ctx.restore();
+    }
+
+    function drawGcdFlameAura(x, y, time, radius) {
+      const pulse = 0.8 + Math.sin(time / 95) * 0.2;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.shadowColor = "#ff572f";
+      ctx.shadowBlur = 18 * pulse;
+      for (let flame = 0; flame < 7; flame++) {
+        const angle = flame * Math.PI * 2 / 7 - Math.PI / 2;
+        const flicker = 4 + ((Math.sin(time / 80 + flame * 3) + 1) * 4);
+        const inner = radius - 3;
+        const outer = radius + flicker;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(angle - 0.22) * inner, Math.sin(angle - 0.22) * inner);
+        ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+        ctx.lineTo(Math.cos(angle + 0.22) * inner, Math.sin(angle + 0.22) * inner);
+        ctx.closePath();
+        ctx.fillStyle = flame % 2 ? "#ff632e" : "#ffb52e";
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawGcdBomb(time) {
+      const remaining = Math.max(0, gcdBombReadyAtShot - shotCount);
+      const available = remaining === 0;
+      const radius = GCD_BOMB_RADIUS;
+      if (available) drawGcdFlameAura(GCD_BOMB_X, GCD_BOMB_Y, time, radius);
+      ctx.save();
+      ctx.translate(GCD_BOMB_X, GCD_BOMB_Y);
+
+      const fill = ctx.createRadialGradient(-8, -9, 2, 2, 4, radius + 3);
+      if (available) {
+        fill.addColorStop(0, "#fff6c9");
+        fill.addColorStop(0.52, "#ffad45");
+        fill.addColorStop(1, "#e9482d");
+      } else {
+        fill.addColorStop(0, "#a9b0b8");
+        fill.addColorStop(1, "#4e5965");
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = available ? "#fff0b0" : "#c0c6cc";
+      ctx.stroke();
+
+      if (gcdBombValue !== null) {
+        ctx.fillStyle = "#542a1c";
+        ctx.font = "800 19px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(gcdBombValue, 0, 1);
+      } else if (!available) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 20px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(Math.min(remaining, GCD_BOMB_COOLDOWN_SHOTS), 0, 1);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.fillStyle = "#fffbe9";
+        ctx.fill();
+      }
+
+      if (!available) {
+        const progress = Math.max(
+          0,
+          Math.min(1, 1 - remaining / GCD_BOMB_COOLDOWN_SHOTS)
+        );
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        ctx.strokeStyle = "#54d2bb";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      } else if (gcdBombSelected) {
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = "#ffe080";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#294361";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillText(
+        gcdBombValue !== null && !gcdBombSelected ? "폭탄 선택" : "최대공약수",
+        0,
+        -radius - 7
+      );
+      ctx.restore();
+    }
+
+    function drawLoadedGcdBubble(x, y, value, time) {
+      drawGcdFlameAura(x, y, time, RADIUS);
+      ctx.save();
+      ctx.translate(x, y);
+      const gradient = ctx.createRadialGradient(
+        -RADIUS * 0.42,
+        -RADIUS * 0.48,
+        1,
+        RADIUS * 0.16,
+        RADIUS * 0.2,
+        RADIUS * 1.25
+      );
+      gradient.addColorStop(0, "#fff5c8");
+      gradient.addColorStop(0.28, "#ffc45b");
+      gradient.addColorStop(0.68, "#f36a35");
+      gradient.addColorStop(1, "#9d2925");
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
+      ctx.fillStyle = gradient;
+      ctx.fill();
+      ctx.shadowColor = "#ff672f";
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(0, 0, RADIUS - 1, 0, Math.PI * 2);
+      ctx.strokeStyle = "#fff1bd";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#fff4d4";
+      ctx.font = `800 ${value >= 100 ? 14 : value >= 10 ? 18 : 21}px system-ui, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = "rgba(70, 18, 12, 0.85)";
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetY = 1;
+      ctx.fillText(value, 0, 1);
       ctx.restore();
     }
 
     function drawPopEffect(item, progress) {
-      const scale = 1 + progress * 0.7;
-      drawBubble(item.x, item.y, item.value, item.row + item.col, scale, 1 - progress);
       ctx.save();
       ctx.globalAlpha = 1 - progress;
-      ctx.fillStyle = COLORS[Math.abs(item.value + item.row + item.col) % COLORS.length];
-      for (let particle = 0; particle < 8; particle++) {
-        const angle = particle * Math.PI / 4;
-        const distance = 12 + progress * 28;
+      ctx.strokeStyle = paletteForValue(item.value).base;
+      ctx.fillStyle = "#d5d8dc";
+      ctx.lineWidth = 1.5 * (1 - progress) + 0.5;
+      for (let particle = 0; particle < 12; particle++) {
+        const angle = particle * Math.PI / 6;
+        const distance = progress * (particle % 2 === 0 ? 38 : 30);
+        const gravity = progress * progress * 7;
+        const x = item.x + Math.cos(angle) * distance;
+        const y = item.y + Math.sin(angle) * distance + gravity;
+        const tail = 5 * (1 - progress);
         ctx.beginPath();
-        ctx.arc(
-          item.x + Math.cos(angle) * distance,
-          item.y + Math.sin(angle) * distance,
-          2.5 * (1 - progress) + 0.5,
-          0,
-          Math.PI * 2
-        );
+        ctx.moveTo(x - Math.cos(angle) * tail, y - Math.sin(angle) * tail);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, 2.5 * (1 - progress) + 0.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -575,12 +1736,12 @@ game_html = r"""
         const duration = item.kind === "drop" ? DROP_DURATION_MS : POP_DURATION_MS;
         const elapsed = time - popAnimation.startTime - delay;
         if (elapsed < 0) {
-          drawBubble(item.x, item.y, item.value, item.row + item.col);
+          drawBubble(item.x, item.y, item.value);
         } else if (item.kind === "drop") {
           if (elapsed < duration) {
             const progress = elapsed / duration;
             const fallY = item.y + progress * (HEIGHT + RADIUS - item.y);
-            drawBubble(item.x + Math.sin(progress * Math.PI * 2) * 5, fallY, item.value, item.row + item.col);
+            drawBubble(item.x + Math.sin(progress * Math.PI * 2) * 5, fallY, item.value);
           }
         } else if (elapsed < duration) {
           drawPopEffect(item, elapsed / duration);
@@ -589,6 +1750,7 @@ game_html = r"""
     }
 
     function draw() {
+      const time = performance.now();
       ctx.clearRect(0, 0, WIDTH, HEIGHT);
       const background = ctx.createLinearGradient(0, 0, 0, HEIGHT);
       background.addColorStop(0, "#dff4ff");
@@ -601,11 +1763,11 @@ game_html = r"""
           const value = grid[row][col];
           if (value === null) continue;
           const center = cellCenter(row, col);
-          drawBubble(center.x, center.y, value, row + col);
+          drawBubble(center.x, center.y, value);
         }
       }
 
-      drawPopAnimation(performance.now());
+      drawPopAnimation(time);
 
       ctx.save();
       ctx.setLineDash([9, 8]);
@@ -623,7 +1785,8 @@ game_html = r"""
       ctx.restore();
 
       if (state === "playing" && !flight) {
-        const path = traceTrajectory(targetVector(aim.x, aim.y), true);
+        const vector = targetVector(aim.x, aim.y);
+        const path = traceTrajectory(vector, true);
         ctx.save();
         ctx.beginPath();
         path.forEach((point, index) => {
@@ -635,6 +1798,11 @@ game_html = r"""
         ctx.strokeStyle = "#268d83";
         ctx.stroke();
         ctx.restore();
+        if (gcdBombSelected) {
+          const openPath = traceTrajectory(vector, false);
+          const pair = findGcdTargetPair(openPath, path[path.length - 1]);
+          drawGcdPairHighlight(pair, time);
+        }
       }
 
       ctx.beginPath();
@@ -647,11 +1815,19 @@ game_html = r"""
       ctx.strokeStyle = "#4d7da7";
       ctx.lineWidth = 3;
       ctx.stroke();
-      if (flight) drawBubble(flight.x, flight.y, flight.value, 3);
-      else drawBubble(SHOOTER_X, SHOOTER_Y - 1, shooterValue, 3);
+      if (flight?.kind === "gcd") {
+        drawLoadedGcdBubble(flight.x, flight.y, flight.value, time);
+      } else if (flight) {
+        drawBubble(flight.x, flight.y, flight.value);
+      } else if (gcdBombSelected && gcdBombValue !== null) {
+        drawLoadedGcdBubble(SHOOTER_X, SHOOTER_Y - 1, gcdBombValue, time);
+      } else {
+        drawBubble(SHOOTER_X, SHOOTER_Y - 1, shooterValue);
+      }
+      drawGcdBomb(time);
 
-      if (state === "playing") advanceShot(performance.now());
-      else if (state === "animating") updatePopAnimation(performance.now());
+      if (state === "playing") advanceShot(time);
+      else if (state === "animating") updatePopAnimation(time);
     }
 
     function pointerPosition(event) {
@@ -667,7 +1843,21 @@ game_html = r"""
     });
     canvas.addEventListener("pointerdown", event => {
       event.preventDefault();
-      aim = pointerPosition(event);
+      const pointer = pointerPosition(event);
+      aim = pointer;
+      if (state !== "playing" || flight) return;
+      if (Math.hypot(pointer.x - GCD_BOMB_X, pointer.y - GCD_BOMB_Y) <= GCD_BOMB_RADIUS + 8) {
+        if (gcdBombValue !== null) {
+          gcdBombSelected = !gcdBombSelected;
+          showFeedback(
+            gcdBombSelected ? "폭탄 버블을 선택했어요!" : "일반 슈팅 버블을 선택했어요.",
+            1200
+          );
+        } else if (shotCount >= gcdBombReadyAtShot) {
+          openBombInput();
+        }
+        return;
+      }
       fire();
     });
     document.getElementById("restart").addEventListener("click", newGame);
@@ -687,4 +1877,4 @@ game_html = r"""
 </html>
 """
 
-components.html(game_html, height=900, scrolling=False)
+components.html(game_html, height=660, scrolling=False)
