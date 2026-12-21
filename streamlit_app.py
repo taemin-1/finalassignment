@@ -24,11 +24,6 @@ st.markdown(
 )
 
 st.title("🫧 공약수 버블 슈터")
-st.caption(
-    "슈터 숫자로 나누어떨어지는 연결 버블이 함께 터져요. "
-    "예: 5를 쏘면 15, 25처럼 5의 배수가 대상이에요. "
-    "2를 쏘면 최대 2개까지만 터져요."
-)
 
 game_html = r"""
 <!doctype html>
@@ -45,6 +40,7 @@ game_html = r"""
       background: #f3faff;
     }
     .game {
+      position: relative;
       max-width: 980px;
       margin: 0 auto;
       padding: 14px;
@@ -62,13 +58,15 @@ game_html = r"""
       margin-bottom: 10px;
     }
     .stats {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      flex: 1 1 auto;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
     }
     .stat {
-      min-width: 88px;
-      padding: 8px 12px;
+      min-width: 0;
+      min-height: 68px;
+      padding: 10px 12px;
       border: 1px solid #c9e2f6;
       border-radius: 12px;
       background: #f6fbff;
@@ -76,14 +74,21 @@ game_html = r"""
     .stat-label {
       display: block;
       color: #587491;
-      font-size: 11px;
+      font-size: 14px;
     }
     .stat-value {
       display: block;
       margin-top: 2px;
       color: #25415f;
-      font-size: 18px;
+      font-size: 24px;
       font-weight: 750;
+    }
+    .stat-description {
+      display: block;
+      margin-top: 3px;
+      color: #587491;
+      font-size: 12px;
+      line-height: 1.3;
     }
     button {
       flex: 0 0 auto;
@@ -97,12 +102,45 @@ game_html = r"""
       cursor: pointer;
     }
     button:hover { background: #b5f2df; }
+    .stage-shell { position: relative; }
+    .bubble-rules-hint {
+      position: absolute;
+      top: 8px;
+      right: calc(100% + 10px);
+      width: 270px;
+      padding: 12px 14px;
+      border: 1px solid #a9cee9;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #ffffff, #fff8e8);
+      color: #294361;
+      box-shadow: 0 5px 16px #26394322;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.55;
+    }
     .stage {
       position: relative;
       overflow: hidden;
       border: 1px solid #b8d7f0;
       border-radius: 14px;
       background: #e4f4ff;
+    }
+    .gcd-bomb-hint {
+      position: absolute;
+      z-index: 2;
+      top: 92%;
+      left: calc(100% + 8px);
+      width: 220px;
+      padding: 9px 11px;
+      border: 1px solid #e8a34f;
+      border-radius: 8px;
+      background: #fff8e9;
+      color: #664a38;
+      box-shadow: 0 4px 12px #8b3c2733;
+      font-size: 15px;
+      font-weight: 750;
+      line-height: 1.4;
+      pointer-events: none;
     }
     canvas {
       display: block;
@@ -371,10 +409,19 @@ game_html = r"""
     }
     @media (max-width: 520px) {
       .game { zoom: 1; padding: 8px; border-radius: 12px; }
-      .toolbar { align-items: flex-start; }
-      .stat { min-width: 76px; padding: 7px 9px; }
-      .stat-value { font-size: 16px; }
+      .toolbar { align-items: flex-start; flex-wrap: wrap; }
+      .stats { flex-basis: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat { min-height: 64px; padding: 8px 10px; }
+      .stat-label { font-size: 13px; }
+      .stat-value { font-size: 21px; }
+      .stat-description { font-size: 11px; }
       button { padding: 9px 10px; font-size: 12px; }
+      .bubble-rules-hint {
+        position: static;
+        width: min(100%, 520px);
+        margin: 0 auto 8px;
+        font-size: 15px;
+      }
       .feedback { max-width: 94%; padding: 10px 14px; font-size: 26px; }
       .quiz-overlay { padding: 16% 3% 3%; }
       .quiz-scroll { width: 96%; max-height: 80%; }
@@ -387,6 +434,12 @@ game_html = r"""
       .quiz-answers { gap: 7px; margin-top: 8px; }
       .quiz-answer-card { min-width: 48px; min-height: 44px; padding: 4px 10px; font-size: 22px; }
       .quiz-feedback { margin-top: 7px; font-size: 16px; }
+      .gcd-bomb-hint {
+        position: static;
+        width: min(100%, 360px);
+        margin: 8px 2px 0 auto;
+        font-size: 13px;
+      }
       .bomb-feedback strong { font-size: 34px; }
       .bomb-feedback span { font-size: 17px; }
       .bomb-input-dialog { padding: 18px; }
@@ -402,11 +455,13 @@ game_html = r"""
         <div class="stat"><span class="stat-label">점수</span><strong class="stat-value" id="score">0</strong></div>
         <div class="stat"><span class="stat-label">남은 버블</span><strong class="stat-value" id="remaining">0</strong></div>
         <div class="stat"><span class="stat-label">슈터 숫자</span><strong class="stat-value" id="shooter">--</strong></div>
-        <div class="stat"><span class="stat-label">다음 줄까지</span><strong class="stat-value" id="shots-left">7</strong></div>
+        <div class="stat"><span class="stat-label">다음 줄까지</span><strong class="stat-value" id="shots-left">7</strong><span class="stat-description" id="shots-left-description">7 뒤에 한 줄이 추가로 생성됩니다.</span></div>
       </div>
       <button id="restart" type="button">새 게임</button>
     </div>
-    <div class="stage">
+    <div class="stage-shell">
+      <aside class="bubble-rules-hint" role="note">슈터 숫자로 나누어떨어지는 연결 버블이 함께 터져요. 예: 5를 쏘면 15, 25처럼 5의 배수가 대상이에요. 2를 쏘면 최대 2개까지만 터져요.</aside>
+      <div class="stage">
       <canvas id="board" width="900" height="900" aria-label="버블 슈터 게임판"></canvas>
       <div class="message" id="message"><strong></strong><span></span></div>
       <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
@@ -414,7 +469,7 @@ game_html = r"""
         <div class="quiz-scroll" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
           <div class="quiz-rod"></div>
           <div class="quiz-paper">
-            <h2 id="quiz-title">곱셈으로 몫 찾기</h2>
+            <h2 id="quiz-title">약수는 곱셈에서 찾을 수 있다!</h2>
             <p class="quiz-prompt">빈칸에 알맞은 수를 위에서부터 차례로 골라 보세요!</p>
             <ol class="quiz-equations" id="quiz-equations"></ol>
             <div class="quiz-answers" id="quiz-answers"></div>
@@ -439,6 +494,8 @@ game_html = r"""
         </form>
       </div>
     </div>
+      <aside class="gcd-bomb-hint" role="note">최대공약수 버블은 5번의 한 번씩 사용할 수 있습니다!</aside>
+    </div>
     <p class="hint">마우스나 손가락으로 조준하고 클릭 또는 탭해 발사하세요. 짝수는 파랑·청록, 홀수는 노랑·주황 계열이에요. 점선은 예상 궤적입니다. 불타는 오른쪽 아래 버블을 눌러 최대공약수를 입력하고, 사용 후 5번 더 쏘면 다시 준비돼요.</p>
   </main>
   <script>
@@ -450,6 +507,7 @@ game_html = r"""
     const remainingEl = document.getElementById("remaining");
     const shooterEl = document.getElementById("shooter");
     const shotsLeftEl = document.getElementById("shots-left");
+    const shotsLeftDescriptionEl = document.getElementById("shots-left-description");
     const messageEl = document.getElementById("message");
     const feedbackEl = document.getElementById("feedback");
     const quizOverlay = document.getElementById("quiz-overlay");
@@ -473,7 +531,7 @@ game_html = r"""
     const TOP = 48;
     const SHOOTER_X = WIDTH / 2;
     const SHOOTER_Y = 822;
-    const GCD_BOMB_RADIUS = 26;
+    const GCD_BOMB_RADIUS = 40;
     const GCD_BOMB_X = WIDTH - GCD_BOMB_RADIUS - 20;
     const GCD_BOMB_Y = HEIGHT - GCD_BOMB_RADIUS - 20;
     const GCD_BOMB_COOLDOWN_SHOTS = 5;
@@ -759,7 +817,9 @@ game_html = r"""
         : 0;
       remainingEl.textContent = (onBoard + animating).toString();
       shooterEl.textContent = shooterValue.toString();
-      shotsLeftEl.textContent = (SHOTS_PER_NEW_ROW - (shotCount % SHOTS_PER_NEW_ROW)).toString();
+      const shotsLeft = SHOTS_PER_NEW_ROW - (shotCount % SHOTS_PER_NEW_ROW);
+      shotsLeftEl.textContent = shotsLeft.toString();
+      shotsLeftDescriptionEl.textContent = `${shotsLeft} 뒤에 한 줄이 추가로 생성됩니다.`;
     }
 
     function showMessage(title, detail) {
@@ -1420,7 +1480,8 @@ game_html = r"""
           return {row, col, value: grid[row][col], x: center.x, y: center.y, kind: "pop"};
         });
         const poppedValues = popping.map(item => item.value);
-        const subtitle = `${value}는 ${poppedValues.join(", ")}의 약수입니다.`;
+        const subtitleValues = [...new Set(poppedValues)];
+        const subtitle = `${value}는 ${subtitleValues.join(", ")}의 약수입니다.`;
         if (poppedValues.length >= 2 && Math.random() < QUIZ_CHANCE) {
           pendingQuiz = {
             shooterValue: value,
@@ -1619,19 +1680,19 @@ game_html = r"""
 
       if (gcdBombValue !== null) {
         ctx.fillStyle = "#542a1c";
-        ctx.font = "800 19px system-ui, sans-serif";
+        ctx.font = `800 ${Math.round(radius * 0.73)}px system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(gcdBombValue, 0, 1);
       } else if (!available) {
         ctx.fillStyle = "#ffffff";
-        ctx.font = "800 20px system-ui, sans-serif";
+        ctx.font = `800 ${Math.round(radius * 0.77)}px system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(Math.min(remaining, GCD_BOMB_COOLDOWN_SHOTS), 0, 1);
       } else {
         ctx.beginPath();
-        ctx.arc(0, 0, 6, 0, Math.PI * 2);
+        ctx.arc(0, 0, Math.max(6, radius * 0.23), 0, Math.PI * 2);
         ctx.fillStyle = "#fffbe9";
         ctx.fill();
       }
@@ -1656,7 +1717,7 @@ game_html = r"""
 
       ctx.shadowBlur = 0;
       ctx.fillStyle = "#294361";
-      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.font = "700 12px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
       ctx.fillText(
